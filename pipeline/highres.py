@@ -25,7 +25,7 @@ def snapped_floor(p):
     p=np.asarray(p,dtype=np.float64);rounded=np.rint(p);p=np.where(np.abs(p-rounded)<1e-8,rounded,p);lo=np.floor(p).astype(np.int64);return lo,p-lo
 
 class NativeSampler:
-    def __init__(self,loader,fallback):self.loader=loader;self.fallback=fallback
+    def __init__(self,loader,fallback,coastal_bathymetry=False):self.loader=loader;self.fallback=fallback;self.coastal_bathymetry=coastal_bathymetry
     def _rows(self,ticks,lon):
         ticks=np.asarray(ticks,np.int64);lon=np.asarray(lon,np.float64);out=np.empty((len(ticks),len(lon)),np.float64)
         lats=(ticks-1)//1200
@@ -37,7 +37,20 @@ class NativeSampler:
                 for deg in np.unique(degrees):
                     ci=np.where(degrees==deg)[0];cs=cols[ci]-deg*w;a=self.loader(int(lat),int(deg))
                     if a is None:values[:,ci]=self.fallback(cols[ci]/w,ticks[ri]/1200)
-                    else:values[:,ci]=a[rs[:,None],cs[None,:]]
+                    else:
+                        v=a[rs[:,None],cs[None,:]].astype(np.float64)
+                        # GLO-90 coastal water is a flat zero-height surface, whereas
+                        # missing ocean COGs use ETOPO bottom relief. For the render
+                        # only, blend the exact native zero sample to 30s relief
+                        # where ETOPO H is below -5m (full below -15m). No assertion
+                        # that this heuristic is a true coastline. The point API
+                        # always returns the original sample, including zero.
+                        if self.coastal_bathymetry and np.any(v==0):
+                            zero=v==0;rr=np.where(zero.any(axis=1))[0];cc=np.where(zero.any(axis=0))[0]
+                            sea=self.fallback(cols[ci[cc]]/w,ticks[ri[rr]]/1200)
+                            mix=sea*np.clip((-sea-5)/10,0,1)
+                            vv=v[np.ix_(rr,cc)];v[np.ix_(rr,cc)]=np.where(vv==0,mix,vv)
+                        values[:,ci]=v
                 vals.append(values)
             out[ri]=(1-f[None,:])*vals[0]+f[None,:]*vals[1]
         return out
@@ -85,7 +98,7 @@ class Etopo:
         return dict(orthometric=h,centerLon=cx,centerLat=cy,cell=dict(col=x,row=y),source='NOAA ETOPO 2022 fallback',spacing_lat_arcsec=30,spacing_lon_arcsec=30)
 
 class Hybrid:
-    def __init__(self,root=ROOT,base=BASE):self.store=RasterStore(root);self.eto=Etopo(base);self.native=NativeSampler(self.store.get,self.eto.sample)
+    def __init__(self,root=ROOT,base=BASE):self.store=RasterStore(root);self.eto=Etopo(base);self.native=NativeSampler(self.store.get,self.eto.sample,coastal_bathymetry=True)
     def blend(self,original,xs,ys):
         out=np.asarray(original,dtype=np.float64).copy()
         # Blend to unchanged global context within 0.5 degree at AOI edge.
@@ -106,7 +119,11 @@ class Hybrid:
         w,s,e,t=REGION
         if not (w<=lon<e and s<lat<=t):return None
         q=self.native.point(lon,lat) or self.eto.original_cell(lon,lat)
-        n=float(self.eto.sample(np.array([q['centerLon']]),np.array([q['centerLat']]),geoid=True)[0,0]);q.update(geoid=n,ellipsoidal=q['orthometric']+n,geoid_interpolated=True,datum='EGM2008');return q
+        n=float(self.eto.sample(np.array([q['centerLon']]),np.array([q['centerLat']]),geoid=True)[0,0]);q.update(geoid=n,ellipsoidal=q['orthometric']+n,geoid_interpolated=True,datum='EGM2008')
+        if q['source']=='Copernicus GLO-90' and q['orthometric']==0:
+            sea=float(self.eto.sample(np.array([q['centerLon']]),np.array([q['centerLat']]))[0,0])
+            if sea<-5:q.update(render_coastal_source='NOAA ETOPO 2022 30 arcsec; inferred zero-surface to relief blend',render_coastal_orthometric=sea*min(1,(-sea-5)/10))
+        return q
 
 def layer90():
     l=layer(MAXZOOM);l.update(name='China Terrain / Copernicus GLO-90 hybrid',version='2.0.0',attribution=NOTICE);return l

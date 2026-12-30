@@ -1,7 +1,7 @@
 import type * as CesiumTypes from "cesium";
 import "./style.css";
 import {queryElevation} from "./elevation90.ts";
-import {TileSettle} from "./tile-settle.ts";
+import {TileSettle,PoseChange} from "./tile-settle.ts";
 import {ELEVATION_STOPS,RAMP_WIDTH,rampCSS} from "./elevation-ramp.ts";
 import {safeHeightForExaggeration,rampBoundsForExaggeration} from "./exaggeration.ts";
 declare global {interface Window{Cesium:typeof CesiumTypes; CESIUM_BASE_URL:string; terrainQA?:{viewer:CesiumTypes.Viewer;goTo:(name:string)=>void;query:typeof queryElevation;loaded:()=>boolean};}}
@@ -41,7 +41,8 @@ async function init(){
  viewer.scene.screenSpaceCameraController.maximumZoomDistance=18000000;
  const list=el("presets");
  const settle=new TileSettle(1000);
- let pending=0,moving=false,sequence=0;
+ const poseChange=new PoseChange();
+ let pending=0,sequence=0;
  function markPending(){
   settle.reset();
   el("loading").hidden=false;
@@ -93,19 +94,23 @@ async function init(){
    if(!v){el("height").textContent="—";el("ellipsoid").textContent="—";el("geoid").textContent="—";el("sample-detail").textContent="超出全国精细取样范围";return;}
    el("height").textContent=fmt(v.orthometric);el("ellipsoid").textContent=fmt(v.ellipsoidal);el("geoid").textContent=fmt(v.geoid);
    el("sample-detail").textContent=`${v.source} · ${v.spacing_lat_arcsec}″ × ${v.spacing_lon_arcsec}″ · ${v.centerLon.toFixed(6)}°E，${v.centerLat.toFixed(6)}°N；原始样点，地球椭球高由插值大地水准面计算。`;
+   if(v.render_coastal_source)el("sample-detail").textContent+=" 海面原始值保留；渲染使用ETOPO 30″海底过渡。";
   }catch(err){if(n===sequence)el("sample-detail").textContent=String(err);}
  },C.ScreenSpaceEventType.LEFT_CLICK);
  function updateCamera(){const c=viewer.camera.positionCartographic;el("camera").textContent=`视点 ${C.Math.toDegrees(c.longitude).toFixed(2)}°E / ${C.Math.toDegrees(c.latitude).toFixed(2)}°N · ${Math.round(c.height/1000)} km`;}
- viewer.camera.moveStart.addEventListener(()=>{moving=true;markPending();});
- viewer.camera.moveEnd.addEventListener(()=>{moving=false;updateCamera();markPending();});
+ viewer.camera.moveStart.addEventListener(()=>viewer.scene.requestRender());
+ viewer.camera.moveEnd.addEventListener(()=>{updateCamera();viewer.scene.requestRender();});
  viewer.scene.globe.tileLoadProgressEvent.addEventListener((remaining:number)=>{
   pending=remaining;
   if(pending>0){settle.reset();el("status").textContent=`正在加载 · ${pending} 瓦片`;}
   viewer.scene.requestRender();
  });
  viewer.scene.postRender.addEventListener(()=>{
+  const cam=viewer.camera,p=cam.positionWC,d=cam.directionWC,u=cam.upWC;
+  const moved=poseChange.changed([p.x,p.y,p.z,d.x,d.y,d.z,u.x,u.y,u.z]);
+  if(moved)markPending();
   const was=settle.loaded;
-  const ready=settle.observe(pending,viewer.scene.globe.tilesLoaded&&!moving,performance.now());
+  const ready=settle.observe(pending,viewer.scene.globe.tilesLoaded&&!moved,performance.now());
   if(ready&&!was){el("loading").hidden=true;el("status").textContent="地形已加载";updateCamera();}
   else if(!ready){el("loading").hidden=false;viewer.scene.requestRender();}
  });

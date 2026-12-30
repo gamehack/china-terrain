@@ -40,3 +40,16 @@ def test_coarse_inside_aoi_shares_same_samples_as_fine():
     fine=h.grid((69.,4.,70.5,5.5),65)
     np.testing.assert_array_equal(coarse[:33,:33],fine[::2,::2])
     assert coarse[0,0]==12 and coarse[-1,-1]>100
+
+def test_coastal_render_replaces_only_exact_zero_native_surface_and_keeps_raw_query():
+    from pipeline.highres import NativeSampler
+    def tile(lat,lon):
+        if lon!=122:return None
+        a=np.zeros((1200,1200),np.float32);a[:,0]=-120
+        return a
+    def fallback(x,y):return np.full((len(y),len(x)),-80.)
+    s=NativeSampler(tile,fallback,coastal_bathymetry=True)
+    xs=np.array([122.,122.5,122.9999,123.,123.001]);ys=np.array([31.3])
+    np.testing.assert_allclose(s.grid(xs,ys)[0],[-120,-80,-80,-80,-80],atol=1e-8)
+    assert s.point(122.5,31.3)['orthometric']==0
+    assert s.point(122.,31.3)['orthometric']==-120
