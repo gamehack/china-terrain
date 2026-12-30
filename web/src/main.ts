@@ -1,0 +1,75 @@
+import type * as CesiumTypes from "cesium";
+import "./style.css";
+import {queryElevation} from "./elevation.ts";
+declare global {interface Window{Cesium:typeof CesiumTypes; CESIUM_BASE_URL:string; terrainQA?:{viewer:CesiumTypes.Viewer;goTo:(name:string)=>void;query:typeof queryElevation;loaded:()=>boolean};}}
+const C=window.Cesium;
+const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
+const presets=[
+ {id:"china",label:"全国总览",code:"70–140°E",lon:105,lat:34,height:6700000,pitch:-90},
+ {id:"everest",label:"珠峰区域",code:"86.93°E",lon:86.925,lat:27.988,height:95000,pitch:-62},
+ {id:"tibet",label:"青藏高原",code:"90°E",lon:90,lat:32,height:1150000,pitch:-72},
+ {id:"sichuan",label:"四川盆地",code:"104°E",lon:104,lat:30.7,height:520000,pitch:-70},
+ {id:"qinling",label:"秦岭",code:"108.50°E",lon:108.5,lat:34,height:200000,pitch:-64},
+ {id:"plain",label:"华北平原",code:"116°E",lon:116,lat:38,height:420000,pitch:-72},
+ {id:"tarim",label:"塔里木盆地",code:"83.50°E",lon:83.5,lat:39.5,height:720000,pitch:-70},
+ {id:"turpan",label:"吐鲁番盆地",code:"89.20°E",lon:89.2,lat:42.8,height:155000,pitch:-65},
+ {id:"yangtze",label:"长江口",code:"122°E",lon:122,lat:31.3,height:220000,pitch:-75}
+];
+const stops:[number,string][]=[[-11000,"#0a2444"],[-2000,"#2d6591"],[0,"#7c9690"],[1400,"#8f9e77"],[3400,"#bcad87"],[5000,"#b79b83"],[6600,"#dcd4c3"],[9000,"#fcfaf1"]];
+function ramp(){const canvas=document.createElement("canvas");canvas.width=256;canvas.height=1;const ctx=canvas.getContext("2d")!;const grad=ctx.createLinearGradient(0,0,256,0);for(const [height,color] of stops)grad.addColorStop((height+11000)/20000,color);ctx.fillStyle=grad;ctx.fillRect(0,0,256,1);return canvas;}
+const fmt=(n:number)=>`${n.toLocaleString("zh-CN",{maximumFractionDigits:1,minimumFractionDigits:1})} m`;
+async function init(){
+ if(!C)throw Error("本地 CesiumJS 资源未载入");
+ const provider=await C.CesiumTerrainProvider.fromUrl("/terrain/",{requestVertexNormals:true,requestWaterMask:false});
+ const viewer=new C.Viewer("map",{terrainProvider:provider,baseLayer:false,baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,animation:false,timeline:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,scene3DOnly:true,requestRenderMode:true,maximumRenderTimeChange:Infinity,showRenderLoopErrors:false});
+ viewer.scene.globe.baseColor=C.Color.fromCssColorString("#7c9690");
+ viewer.scene.globe.material=C.Material.fromType("ElevationRamp",{minimumHeight:-11000,maximumHeight:9000,image:ramp()});
+ viewer.scene.globe.enableLighting=true;viewer.scene.globe.showGroundAtmosphere=false;viewer.scene.globe.maximumScreenSpaceError=2.3;
+ viewer.scene.verticalExaggeration=1;viewer.scene.verticalExaggerationRelativeHeight=0;
+ viewer.clock.currentTime=C.JulianDate.fromIso8601("2026-06-21T04:00:00Z");viewer.clock.shouldAnimate=false;
+ viewer.scene.backgroundColor=C.Color.fromCssColorString("#0d1d26");
+ viewer.scene.fog.enabled=false;
+ if(viewer.scene.skyBox)viewer.scene.skyBox.show=false;
+ viewer.scene.screenSpaceCameraController.minimumZoomDistance=1500;
+ viewer.scene.screenSpaceCameraController.maximumZoomDistance=18000000;
+ const list=el("presets");
+ function goTo(id:string){
+  const p=presets.find(p=>p.id===id);if(!p)return;
+  viewer.camera.setView({destination:C.Cartesian3.fromDegrees(p.lon,p.lat,p.height),orientation:{heading:0,pitch:C.Math.toRadians(p.pitch),roll:0}});
+  el("region").textContent=p.label;
+  for(const b of Array.from(list.querySelectorAll("button")))b.setAttribute("aria-pressed",String(b.dataset.preset===id));
+  viewer.scene.requestRender();
+ }
+ for(const p of presets){const b=document.createElement("button");b.dataset.preset=p.id;b.setAttribute("aria-pressed","false");b.append(document.createTextNode(p.label));const s=document.createElement("small");s.textContent=p.code;b.append(s);b.addEventListener("click",()=>goTo(p.id));list.append(b);}
+ el<HTMLSelectElement>("exaggeration").addEventListener("change",e=>{
+  const f=Number((e.target as HTMLSelectElement).value);viewer.scene.verticalExaggeration=f;el("factor").textContent=`${f.toFixed(1)}×`;viewer.scene.requestRender();
+ });
+ el<HTMLInputElement>("lighting").addEventListener("change",e=>{viewer.scene.globe.enableLighting=(e.target as HTMLInputElement).checked;viewer.scene.requestRender();});
+ let sequence=0;
+ const handler=new C.ScreenSpaceEventHandler(viewer.scene.canvas);
+ handler.setInputAction(async (e:{position:CesiumTypes.Cartesian2})=>{
+  const ray=viewer.camera.getPickRay(e.position);if(!ray)return;
+  const picked=viewer.scene.globe.pick(ray,viewer.scene);if(!picked)return;
+  const c=C.Cartographic.fromCartesian(picked);const lon=C.Math.toDegrees(c.longitude),lat=C.Math.toDegrees(c.latitude),n=++sequence;
+  el("coordinates").textContent=`${lon.toFixed(5)}°E，${lat.toFixed(5)}°N`;
+  el("height").textContent="…";el("ellipsoid").textContent="…";el("geoid").textContent="…";
+  try {
+   const v=await queryElevation(lon,lat);if(n!==sequence)return;
+   if(!v){el("height").textContent="—";el("ellipsoid").textContent="—";el("geoid").textContent="—";el("sample-detail").textContent="超出全国精细取样范围";return;}
+   el("height").textContent=fmt(v.orthometric);el("ellipsoid").textContent=fmt(v.ellipsoidal);el("geoid").textContent=fmt(v.geoid);
+   el("sample-detail").textContent=`格心 ${v.centerLon.toFixed(5)}°E，${v.centerLat.toFixed(5)}°N；原始样点，不是峰顶实测。`;
+  }catch(err){if(n===sequence)el("sample-detail").textContent=String(err);}
+ },C.ScreenSpaceEventType.LEFT_CLICK);
+ function updateCamera(){const c=viewer.camera.positionCartographic;el("camera").textContent=`视点 ${C.Math.toDegrees(c.longitude).toFixed(2)}°E / ${C.Math.toDegrees(c.latitude).toFixed(2)}°N · ${Math.round(c.height/1000)} km`;}
+ viewer.camera.moveEnd.addEventListener(updateCamera);
+ let loaded=false;
+ viewer.scene.globe.tileLoadProgressEvent.addEventListener((pending:number)=>{
+  if(pending===0&&viewer.scene.globe.tilesLoaded){loaded=true;el("loading").hidden=true;el("status").textContent="地形已加载";}
+  else{el("status").textContent=`本地加载 · ${pending} 瓦片`;}
+ });
+ provider.errorEvent.addEventListener(e=>{console.error("terrain request error",e);el("status").textContent="地形请求异常";});
+ viewer.scene.renderError.addEventListener((_s,error)=>{console.error("render failure",error);el("status").textContent="渲染异常";el("loading").textContent=String(error);});
+ window.terrainQA={viewer,goTo,query:queryElevation,loaded:()=>loaded};
+ goTo("china");updateCamera();viewer.scene.requestRender();
+}
+init().catch(e=>{console.error(e);el("status").textContent="载入异常";el("loading").textContent=String(e);});

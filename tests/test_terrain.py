@@ -1,6 +1,6 @@
 import unittest,io,struct
 import numpy as np
-from pipeline.terrain import tile_bounds,coverage_ranges,axis_indices,interpolate_window,encode_grid,decode_mesh
+from pipeline.terrain import tile_bounds,coverage_ranges,axis_indices,interpolate_window,encode_grid,decode_mesh,atomic
 class TerrainTests(unittest.TestCase):
  def test_roots_and_tms(self):
   self.assertEqual(tile_bounds(0,0,0),(-180,-90,0,90))
@@ -48,4 +48,21 @@ class TerrainTests(unittest.TestCase):
   self.assertEqual(m['vertices'],4225)
   self.assertTrue(np.isfinite(m['header']).all())
   self.assertEqual([len(x) for x in m['edges']],[65]*4)
+ def test_atomic_retry_windows_sharing_violation(self):
+  import os,tempfile
+  from pathlib import Path
+  from unittest.mock import patch
+  with tempfile.TemporaryDirectory() as tmp:
+   dest=Path(tmp)/'progress.json'
+   real=os.replace
+   calls=0
+   def locked_once(src,dst):
+    nonlocal calls
+    calls+=1
+    if calls==1:raise PermissionError('simulated sharing violation')
+    return real(src,dst)
+   with patch('pipeline.terrain.os.replace',side_effect=locked_once):
+    atomic(dest,b'{}')
+   self.assertEqual(dest.read_bytes(),b'{}')
+   self.assertEqual(calls,2)
 if __name__=='__main__':unittest.main()

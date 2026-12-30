@@ -1,0 +1,9 @@
+{
+  "name":"china-terrain",
+  "version":"0.1.0",
+  "private":true,
+  "type":"module",
+  "scripts":{"build":"tsc --noEmit && vite build && node scripts/copy-cesium.mjs","check":"tsc --noEmit","test":"node --test tests/*.mjs"},
+  "dependencies":{"cesium":"1.148.1"},
+  "devDependencies":{"typescript":"7.1.2","vite":"8.4.6"}
+}

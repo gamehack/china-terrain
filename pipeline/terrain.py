@@ -167,7 +167,16 @@ def layer(maxzoom):
     return dict(tilejson='2.1.0',name='China Terrain / ETOPO 2022',format='quantized-mesh-1.0',version='1.0.0',scheme='tms',projection='EPSG:4326',bounds=[-180,-90,180,90],minzoom=0,maxzoom=maxzoom,tiles=['{z}/{x}/{y}.terrain'],extensions=['octvertexnormals'],available=[[r] for r in coverage_ranges(maxzoom)],attribution='NOAA NCEI ETOPO 2022 v1 surface + geoid; 30 arcsec; not for navigation')
 def atomic(path,data):
     tmp=path.with_suffix(path.suffix+'.partial')
-    tmp.write_bytes(data);os.replace(tmp,path)
+    tmp.write_bytes(data)
+    # Windows may briefly hold a progress JSON open in a reader or scanner.
+    # Retry the same atomic rename, never discard completed terrain tiles.
+    for attempt in range(8):
+        try:
+            os.replace(tmp,path)
+            return
+        except PermissionError:
+            if attempt==7:raise
+            time.sleep(.05*(attempt+1))
 def generate(maxzoom=9,output=None):
     cfg=config();output=Path(output or ROOT/'data/terrain');output.mkdir(parents=True,exist_ok=True)
     dp=ROOT/'data/raw/etopo-2022-30s.tif';gp=ROOT/'data/raw/etopo-2022-30s-geoid.tif'

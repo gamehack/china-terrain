@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>中国地形图 · China Terrain</title>
+<meta name="description" content="本地离线真实高程地形查看器，NOAA ETOPO 2022。"/>
+<link rel="stylesheet" href="/cesium/Widgets/widgets.css"/>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='8' fill='%23132935'/%3E%3Cpath d='M5 37 20 10l9 16 6-9 9 20Z' fill='%23b4d2c6'/%3E%3Cpath d='m20 10 5 9-7-2-5 4Z' fill='%23f0f3ea'/%3E%3C/svg%3E"/>
+<script>window.CESIUM_BASE_URL='/cesium/';</script>
+<script src="/cesium/Cesium.js"></script>
+</head>
+<body>
+<header class="mast">
+ <div class="brand"><span class="brand-mark" aria-hidden="true">△</span><div><h1>中国地形图</h1><span>China Terrain</span></div><span class="ver">V0.1</span></div>
+ <div class="header-info"><span class="status-dot"></span><span id="status">正在载入 / 地形数据</span><span class="resolution">30″ <span>约900米</span></span></div>
+</header>
+<main>
+ <aside class="rail">
+  <section class="intro"><h2>地理沙盘</h2><p>真实现代高程地形<br/>70°E–140°E · 5°N–55°N</p></section>
+  <section><h3>区域导航</h3><div id="presets" class="presets"></div></section>
+  <section class="controls"><h3>地形表现</h3><label for="exaggeration">垂直倍率 <output id="factor">1.0×</output></label><select id="exaggeration"><option value="1">1.0× 真实比例</option><option value="1.5">1.5×</option><option value="2">2.0×</option><option value="3">3.0×</option></select><label class="switch"><input type="checkbox" id="lighting" checked/>地形光照</label></section>
+  <section class="source"><h3>数据说明</h3><p>NOAA ETOPO 2022 v1<br/>地表DEM + EGM2008大地水准面</p><p>非历史地貌、非行政边界。<br/>外围仅显示低精度全球地形。</p></section>
+ </aside>
+ <div id="map-area">
+  <div id="map"></div>
+  <div class="map-title"><span class="cross">⊕</span><span id="region">全国总览</span><small>WGS84 地理坐标</small></div>
+  <div class="measure" id="measure" aria-live="polite"><h2>高程取样</h2><p id="coordinates">点击地图查看原始海拔</p><dl><dt>海拔 EGM2008</dt><dd id="height">—</dd><dt>椭球高 WGS84</dt><dd id="ellipsoid">—</dd><dt>大地水准面差值</dt><dd id="geoid">—</dd></dl><p id="sample-detail">格心样点 · 30角秒</p></div>
+  <div class="legend"><div class="legend-head"><span>渲染椭球高（米）</span><span>非地表覆盖分类</span></div><div class="colorbar"></div><div class="ticks"><span style="left:5%">−10,000</span><span style="left:45%">−2,000</span><span style="left:55%">0</span><span style="left:70%">3,000</span><span style="left:100%">9,000</span></div></div>
+  <div id="loading" class="loading"><span></span>加载真实地形...</div>
+ </div>
+</main>
+<footer><span>左键拖动平移 · 滚轮缩放 · 中键倾斜 · 点击取样</span><span id="camera">视点 —</span><span>离线本地 · 非导航用途</span></footer>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
