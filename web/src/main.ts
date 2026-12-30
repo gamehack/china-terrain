@@ -16,6 +16,7 @@ const presets=[
  {id:"plain",label:"华北平原",code:"116°E",lon:116,lat:38,height:420000,pitch:-72},
  {id:"tarim",label:"塔里木盆地",code:"83.50°E",lon:83.5,lat:39.5,height:720000,pitch:-70},
  {id:"turpan",label:"吐鲁番盆地",code:"89.20°E",lon:89.2,lat:42.8,height:35000,pitch:-65},
+ {id:"northeast",label:"大兴安岭",code:"124.25°E",lon:124.25,lat:51.25,height:22000,pitch:-62},
  {id:"yangtze",label:"长江口",code:"122°E",lon:122,lat:31.3,height:220000,pitch:-75}
 ];
 function ramp(){const canvas=document.createElement("canvas");canvas.width=RAMP_WIDTH;canvas.height=1;const ctx=canvas.getContext("2d")!;const grad=ctx.createLinearGradient(0,0,RAMP_WIDTH,0);for(const [height,color] of ELEVATION_STOPS)grad.addColorStop((height+11000)/20000,color);ctx.fillStyle=grad;ctx.fillRect(0,0,RAMP_WIDTH,1);return canvas;}

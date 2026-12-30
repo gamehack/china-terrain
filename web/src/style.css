@@ -16,3 +16,5 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:238px minmax(0,1fr)}
 
 .lowland-label{margin-top:9px;color:#b4c7c3;font-size:10px}.lowbar{height:8px;margin:5px 0 4px}
 @media(max-width:750px){.lowticks span:nth-child(4){display:block}}
+
+.rail .data-attribution{font-size:10px;line-height:1.5;color:#9bb2b8;overflow-wrap:anywhere}.rail details.data-attribution{margin-top:8px}.rail details.data-attribution summary{cursor:pointer}

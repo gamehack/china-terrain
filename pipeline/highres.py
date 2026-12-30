@@ -16,7 +16,7 @@ from pipeline.terrain import tile_bounds,coordinates,encode_grid,decode_mesh,axi
 
 BASE=Path(os.environ.get('CHINA_TERRAIN_V01_ROOT',str(ROOT.parent/'china-terrain')))
 REGION=(70.,5.,140.,55.);MAXZOOM=12
-NOTICE='Copernicus GLO-90 (2021), EGM2008 DSM, 3 arcsec lat / 3 or 4.5 arcsec lon. Geoid and offshore fallback: NOAA ETOPO 2022 30 arcsec.'
+NOTICE='produced using Copernicus WorldDEM™-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Geoid / offshore fallback: NOAA ETOPO 2022.'
 def source_row(tick):
     lat=(int(tick)-1)//1200
     return lat,(lat+1)*1200-int(tick)
