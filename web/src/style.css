@@ -13,3 +13,5 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:238px minmax(0,1fr)}
 
 .ticks{display:block;position:relative;height:14px}.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
 @media(max-width:750px){.ticks span:nth-child(2),.ticks span:nth-child(4){display:none}}
+
+.lowland-label{margin-top:9px;color:#b4c7c3;font-size:10px}.lowbar{height:8px;margin:5px 0 4px}

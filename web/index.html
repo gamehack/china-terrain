@@ -25,7 +25,7 @@
   <div id="map"></div>
   <div class="map-title"><span class="cross">⊕</span><span id="region">全国总览</span><small>WGS84 地理坐标</small></div>
   <div class="measure" id="measure" aria-live="polite"><h2>高程取样</h2><p id="coordinates">点击地图查看原始海拔</p><dl><dt>海拔 EGM2008</dt><dd id="height">—</dd><dt>椭球高 WGS84</dt><dd id="ellipsoid">—</dd><dt>大地水准面差值</dt><dd id="geoid">—</dd></dl><p id="sample-detail">格心样点 · 30角秒</p></div>
-  <div class="legend"><div class="legend-head"><span>渲染椭球高（米）</span><span>非地表覆盖分类</span></div><div class="colorbar"></div><div class="ticks"><span style="left:5%">−10,000</span><span style="left:45%">−2,000</span><span style="left:55%">0</span><span style="left:70%">3,000</span><span style="left:100%">9,000</span></div></div>
+  <div class="legend"><div class="legend-head"><span>渲染椭球高（米）</span><span>非地表覆盖分类</span></div><div class="colorbar" id="height-ramp"></div><div class="ticks"><span style="left:5%">−10,000</span><span style="left:45%">−2,000</span><span style="left:55%">0</span><span style="left:70%">3,000</span><span style="left:100%">9,000</span></div><div class="lowland-label">低地色阶（椭球高，仅高程非海岸线）</div><div class="colorbar lowbar" id="low-ramp"></div><div class="ticks"><span>−150</span><span>0</span><span>100</span><span>300</span></div></div>
   <div id="loading" class="loading"><span></span>加载真实地形...</div>
  </div>
 </main>

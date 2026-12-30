@@ -2,6 +2,7 @@ import type * as CesiumTypes from "cesium";
 import "./style.css";
 import {queryElevation} from "./elevation.ts";
 import {TileSettle} from "./tile-settle.ts";
+import {ELEVATION_STOPS,RAMP_WIDTH,rampCSS} from "./elevation-ramp.ts";
 declare global {interface Window{Cesium:typeof CesiumTypes; CESIUM_BASE_URL:string; terrainQA?:{viewer:CesiumTypes.Viewer;goTo:(name:string)=>void;query:typeof queryElevation;loaded:()=>boolean};}}
 const C=window.Cesium;
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
@@ -16,12 +17,13 @@ const presets=[
  {id:"turpan",label:"吐鲁番盆地",code:"89.20°E",lon:89.2,lat:42.8,height:155000,pitch:-65},
  {id:"yangtze",label:"长江口",code:"122°E",lon:122,lat:31.3,height:220000,pitch:-75}
 ];
-const stops:[number,string][]=[[-11000,"#0a2444"],[-2000,"#2d6591"],[0,"#7c9690"],[1400,"#8f9e77"],[3400,"#bcad87"],[5000,"#b79b83"],[6600,"#dcd4c3"],[9000,"#fcfaf1"]];
-function ramp(){const canvas=document.createElement("canvas");canvas.width=256;canvas.height=1;const ctx=canvas.getContext("2d")!;const grad=ctx.createLinearGradient(0,0,256,0);for(const [height,color] of stops)grad.addColorStop((height+11000)/20000,color);ctx.fillStyle=grad;ctx.fillRect(0,0,256,1);return canvas;}
+function ramp(){const canvas=document.createElement("canvas");canvas.width=RAMP_WIDTH;canvas.height=1;const ctx=canvas.getContext("2d")!;const grad=ctx.createLinearGradient(0,0,RAMP_WIDTH,0);for(const [height,color] of ELEVATION_STOPS)grad.addColorStop((height+11000)/20000,color);ctx.fillStyle=grad;ctx.fillRect(0,0,RAMP_WIDTH,1);return canvas;}
 const fmt=(n:number)=>`${n.toLocaleString("zh-CN",{maximumFractionDigits:1,minimumFractionDigits:1})} m`;
 async function init(){
  if(!C)throw Error("本地 CesiumJS 资源未载入");
  C.Ion.defaultAccessToken="";
+ el("height-ramp").style.background=rampCSS();
+ el("low-ramp").style.background=rampCSS(-150,300);
  const provider=await C.CesiumTerrainProvider.fromUrl("/terrain/",{requestVertexNormals:true,requestWaterMask:false});
  const viewer=new C.Viewer("map",{terrainProvider:provider,baseLayer:false,baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,animation:false,timeline:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,scene3DOnly:true,requestRenderMode:true,maximumRenderTimeChange:Infinity,showRenderLoopErrors:false});
  viewer.scene.globe.baseColor=C.Color.fromCssColorString("#7c9690");
