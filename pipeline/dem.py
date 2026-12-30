@@ -15,7 +15,14 @@ def validate_grid(info,region,arc_seconds):
     expected=(region['west'],step,0,region['north'],0,-step)
     if any(not math.isclose(x,y,rel_tol=0,abs_tol=1e-8) for x,y in zip(info['geoTransform'],expected,strict=True)):raise ValueError('Grid transform mismatch')
     wkt=info.get('coordinateSystem',{}).get('wkt','')
-    if 'GEOGCRS[' not in wkt or 'ID["EPSG",4326]' not in wkt:raise ValueError('Expected geographic WGS84 horizontal CRS')
+    # NOAA uses EPSG:9518 (compound WGS84 + EGM2008), whose child WKT
+    # may not contain independent EPSG identifiers. Never accept an arbitrary
+    # vertical datum merely because its horizontal component is WGS84.
+    if wkt.startswith('COMPOUNDCRS['):
+        valid=('GEOGCRS["WGS 84"' in wkt and 'VERTCRS["EGM2008 height"' in wkt and wkt.rstrip().endswith('ID["EPSG",9518]]'))
+    else:
+        valid=wkt.startswith('GEOGCRS[') and wkt.rstrip().endswith('ID["EPSG",4326]]')
+    if not valid:raise ValueError('Expected geographic WGS84 or EPSG:9518 compound CRS')
     if len(info['bands'])!=1 or info['bands'][0]['type']!='Float32':raise ValueError('Expected single Float32 elevation band')
 def tool(name):
     explicit=os.environ.get('CHINA_TERRAIN_GDAL_BIN')

@@ -9,6 +9,12 @@ class GridTests(unittest.TestCase):
         self.assertEqual(expected_grid(self.r,30),(8400,6000))
     def test_exact_extent(self):
         validate_grid(self.info,self.r,30)
+    def test_compound_crs_matches_noaa(self):
+        self.info['coordinateSystem']['wkt']='COMPOUNDCRS["WGS 84 + EGM2008 height",GEOGCRS["WGS 84"],VERTCRS["EGM2008 height"],ID["EPSG",9518]]'
+        validate_grid(self.info,self.r,30)
+    def test_compound_wrong_vertical_rejected(self):
+        self.info['coordinateSystem']['wkt']='COMPOUNDCRS["WGS 84 + EGM96 height",GEOGCRS["WGS 84",ID["EPSG",4326]],VERTCRS["EGM96 height"],ID["EPSG",9707]]'
+        with self.assertRaises(ValueError):validate_grid(self.info,self.r,30)
     def test_shifted_grid_rejected(self):
         self.info['geoTransform'][0]=70.5
         with self.assertRaises(ValueError):validate_grid(self.info,self.r,30)
