@@ -3,7 +3,7 @@ import "./style.css";
 import {queryElevation} from "./elevation.ts";
 import {TileSettle} from "./tile-settle.ts";
 import {ELEVATION_STOPS,RAMP_WIDTH,rampCSS} from "./elevation-ramp.ts";
-import {safeHeightForExaggeration} from "./exaggeration.ts";
+import {safeHeightForExaggeration,rampBoundsForExaggeration} from "./exaggeration.ts";
 declare global {interface Window{Cesium:typeof CesiumTypes; CESIUM_BASE_URL:string; terrainQA?:{viewer:CesiumTypes.Viewer;goTo:(name:string)=>void;query:typeof queryElevation;loaded:()=>boolean};}}
 const C=window.Cesium;
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
@@ -28,7 +28,8 @@ async function init(){
  const provider=await C.CesiumTerrainProvider.fromUrl("/terrain/",{requestVertexNormals:true,requestWaterMask:false});
  const viewer=new C.Viewer("map",{terrainProvider:provider,baseLayer:false,baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,animation:false,timeline:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,scene3DOnly:true,requestRenderMode:true,maximumRenderTimeChange:Infinity,showRenderLoopErrors:false});
  viewer.scene.globe.baseColor=C.Color.fromCssColorString("#7c9690");
- viewer.scene.globe.material=C.Material.fromType("ElevationRamp",{minimumHeight:-11000,maximumHeight:9000,image:ramp()});
+ const elevationMaterial=C.Material.fromType("ElevationRamp",{minimumHeight:-11000,maximumHeight:9000,image:ramp()});
+ viewer.scene.globe.material=elevationMaterial;
  viewer.scene.globe.enableLighting=true;viewer.scene.globe.showGroundAtmosphere=false;viewer.scene.globe.maximumScreenSpaceError=1.8;
  viewer.scene.verticalExaggeration=1;viewer.scene.verticalExaggerationRelativeHeight=0;
  viewer.clock.currentTime=C.JulianDate.fromIso8601("2026-06-21T04:00:00Z");viewer.clock.shouldAnimate=false;
@@ -73,7 +74,9 @@ async function init(){
    cam.setView({destination:C.Cartesian3.fromRadians(c.longitude,c.latitude,safe),
     orientation:{heading:cam.heading,pitch:cam.pitch,roll:cam.roll}});
   }
-  viewer.scene.verticalExaggeration=f;el("factor").textContent=`${f.toFixed(1)}×`;
+  viewer.scene.verticalExaggeration=f;
+  const [min,max]=rampBoundsForExaggeration(f);elevationMaterial.uniforms.minimumHeight=min;elevationMaterial.uniforms.maximumHeight=max;
+  el("factor").textContent=`${f.toFixed(1)}×`;
   updateCamera();viewer.scene.requestRender();
  });
  el<HTMLInputElement>("lighting").addEventListener("change",e=>{viewer.scene.globe.enableLighting=(e.target as HTMLInputElement).checked;viewer.scene.requestRender();});
