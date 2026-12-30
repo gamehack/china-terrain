@@ -3,6 +3,7 @@ import "./style.css";
 import {queryElevation} from "./elevation.ts";
 import {TileSettle} from "./tile-settle.ts";
 import {ELEVATION_STOPS,RAMP_WIDTH,rampCSS} from "./elevation-ramp.ts";
+import {safeHeightForExaggeration} from "./exaggeration.ts";
 declare global {interface Window{Cesium:typeof CesiumTypes; CESIUM_BASE_URL:string; terrainQA?:{viewer:CesiumTypes.Viewer;goTo:(name:string)=>void;query:typeof queryElevation;loaded:()=>boolean};}}
 const C=window.Cesium;
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
@@ -64,7 +65,16 @@ async function init(){
  }
  for(const p of presets){const b=document.createElement("button");b.dataset.preset=p.id;b.setAttribute("aria-pressed","false");b.append(document.createTextNode(p.label));const s=document.createElement("small");s.textContent=p.code;b.append(s);b.addEventListener("click",()=>goTo(p.id));list.append(b);}
  el<HTMLSelectElement>("exaggeration").addEventListener("change",e=>{
-  const f=Number((e.target as HTMLSelectElement).value);viewer.scene.verticalExaggeration=f;el("factor").textContent=`${f.toFixed(1)}×`;viewer.scene.requestRender();
+  const f=Number((e.target as HTMLSelectElement).value);
+  const cam=viewer.camera,c=cam.positionCartographic;
+  const safe=safeHeightForExaggeration(c.height,viewer.scene.verticalExaggeration,f);
+  markPending();
+  if(safe>c.height){
+   cam.setView({destination:C.Cartesian3.fromRadians(c.longitude,c.latitude,safe),
+    orientation:{heading:cam.heading,pitch:cam.pitch,roll:cam.roll}});
+  }
+  viewer.scene.verticalExaggeration=f;el("factor").textContent=`${f.toFixed(1)}×`;
+  updateCamera();viewer.scene.requestRender();
  });
  el<HTMLInputElement>("lighting").addEventListener("change",e=>{viewer.scene.globe.enableLighting=(e.target as HTMLInputElement).checked;viewer.scene.requestRender();});
  const handler=new C.ScreenSpaceEventHandler(viewer.scene.canvas);
