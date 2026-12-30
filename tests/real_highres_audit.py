@@ -17,5 +17,3 @@ for name,lon,lat in [('Everest',86.925,27.988),('Qinling',108.50,34.0),('Tibet',
   xx,yy=coordinates(b,65);old=h.eto.sample(xx,yy)+h.eto.sample(xx,yy,geoid=True);rows.append(dict(name=name,source=q,tile=[z,x,y],actual_native_cell=actual,edge_max_m=float(abs(n[:,-1]-adj[:,0]).max()),parent_child_max_m=float(abs(parent[sy:sy+33,sx:sx+33]-n[::2,::2]).max()),native_range=[float(n.min()),float(n.max())],coarse_range=[float(old.min()),float(old.max())],rms_difference_m=float(np.sqrt(np.mean((n-old)**2))),vertices=mesh['vertices'],encoded_max_error_m=err,quantization_bound_m=bound))
  except FileNotFoundError as e:rows.append(dict(name=name,pending=str(e)))
 print(json.dumps(rows,indent=2));(ROOT/'reports/pilot90-numeric.json').write_text(json.dumps(rows,indent=2),encoding='utf8')
-
-

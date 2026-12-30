@@ -25,3 +25,18 @@ class HighresTests(unittest.TestCase):
   np.testing.assert_array_equal(s.grid(x,y)[:,-1],s.grid(X,Y)[:,0])
   xx,yy=coordinates((100.5,49.5,100.75,49.75),65)
   np.testing.assert_array_equal(s.grid(x,y)[:33,:33],s.grid(xx,yy)[::2,::2])
+
+def test_coarse_inside_aoi_shares_same_samples_as_fine():
+    from pipeline.highres import Hybrid
+    from pipeline.terrain import coordinates
+    import numpy as np
+    class SyntheticEtopo:
+        def sample(self,x,y,geoid=False):return np.full((len(y),len(x)),2. if geoid else 10.)
+    class Native:
+        def grid(self,x,y):return 100+np.asarray(x)[None,:]*2+np.asarray(y)[:,None]*3
+    h=Hybrid.__new__(Hybrid);h.eto=SyntheticEtopo();h.native=Native()
+    x,y=coordinates((69.,4.,72.,7.),65);original=np.full((65,65),12.)
+    coarse=h.blend(original,x,y)
+    fine=h.grid((69.,4.,70.5,5.5),65)
+    np.testing.assert_array_equal(coarse[:33,:33],fine[::2,::2])
+    assert coarse[0,0]==12 and coarse[-1,-1]>100

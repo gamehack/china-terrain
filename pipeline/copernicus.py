@@ -102,4 +102,3 @@ def acquire(workers=4):
     return len(done)
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--workers',type=int,default=4);args=p.parse_args();print(acquire(args.workers),flush=True)
-

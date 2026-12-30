@@ -12,7 +12,7 @@ import rasterio
 from rasterio.windows import Window
 from pipeline.dem import ROOT,sha
 from pipeline.copernicus import DATA,LIST,select_tiles,tile_id,width_for_lat,validate_native_grid
-from pipeline.terrain import tile_bounds,coordinates,encode_grid,decode_mesh,axis_indices,interpolate_window,coverage_ranges,layer,atomic
+from pipeline.terrain import tile_bounds,coordinates,encode_grid,decode_mesh,axis_indices,interpolate_window,coverage_ranges,layer,atomic,coarse_grid
 
 BASE=Path(os.environ.get('CHINA_TERRAIN_V01_ROOT',str(ROOT.parent/'china-terrain')))
 REGION=(70.,5.,140.,55.);MAXZOOM=12
@@ -86,16 +86,22 @@ class Etopo:
 
 class Hybrid:
     def __init__(self,root=ROOT,base=BASE):self.store=RasterStore(root);self.eto=Etopo(base);self.native=NativeSampler(self.store.get,self.eto.sample)
-    def grid(self,bounds,n=65):
-        xs,ys=coordinates(bounds,n);coarse=self.eto.sample(xs,ys);geoid=self.eto.sample(xs,ys,geoid=True)
-        # Blend to unchanged global context only within 0.5 degree at AOI edge.
-        # Do not attempt to load outside the verified one-degree halo.
+    def blend(self,original,xs,ys):
+        out=np.asarray(original,dtype=np.float64).copy()
+        # Blend to unchanged global context within 0.5 degree at AOI edge.
+        # Re-evaluate ETOPO H/N inside blend using the identical fine sampler,
+        # independent of the parent lattice's float32 storage.
         w,s,e,t=REGION;wx=np.clip(np.minimum(xs-w,e-xs)*2,0,1);wy=np.clip(np.minimum(ys-s,t-ys)*2,0,1)
         ix=np.where(wx>0)[0];iy=np.where(wy>0)[0]
         if len(ix) and len(iy):
-            native=self.native.grid(xs[ix],ys[iy]);weight=wy[iy,None]*wx[None,ix]
-            coarse[np.ix_(iy,ix)]=(1-weight)*coarse[np.ix_(iy,ix)]+weight*native
-        return coarse+geoid
+            xx,yy=xs[ix],ys[iy];native=self.native.grid(xx,yy);base=self.eto.sample(xx,yy);g=self.eto.sample(xx,yy,geoid=True);weight=wy[iy,None]*wx[None,ix]
+            out[np.ix_(iy,ix)]=(1-weight)*base+weight*native+g
+        return out
+    def grid(self,bounds,n=65):
+        xs,ys=coordinates(bounds,n);original=self.eto.sample(xs,ys)+self.eto.sample(xs,ys,geoid=True)
+        return self.blend(original,xs,ys)
+    def coarse(self,z,x,y,lattice):
+        b=tile_bounds(z,x,y);xs,ys=coordinates(b,65);return self.blend(coarse_grid(lattice,z,x,y),xs,ys)
     def query(self,lon,lat):
         w,s,e,t=REGION
         if not (w<=lon<e and s<lat<=t):return None
@@ -108,7 +114,7 @@ def layer90():
 class TileCache:
     def __init__(self,root=ROOT,base=BASE,cache_budget=2*1024**3):
         self.root=Path(root);self.base=Path(base);self.hybrid=Hybrid(root,base);self.cache=Path(root)/'data/terrain90';self.cache.mkdir(parents=True,exist_ok=True)
-        self.limit=cache_budget;self.bytes=sum(p.stat().st_size for p in self.cache.rglob('*.terrain'));self.write_lock=threading.Lock();self.semaphore=threading.BoundedSemaphore(2);self.locks=[threading.Lock() for _ in range(128)]
+        self.lattice=np.load(self.base/'data/terrain/coarse.npy',mmap_mode='r',allow_pickle=False);self.limit=cache_budget;self.bytes=sum(p.stat().st_size for p in self.cache.rglob('*.terrain'));self.write_lock=threading.Lock();self.semaphore=threading.BoundedSemaphore(2);self.locks=[threading.Lock() for _ in range(128)]
         manifest=self.root/'manifests/copernicus-verified.json';signature=dict(inventory=sha(self.root/'manifests/copernicus-tileList.txt'),encoder=sha(Path(__file__)),terrain_encoder=sha(Path(__file__).with_name('terrain.py')),source_manifest=sha(manifest) if manifest.exists() else 'pilot-only')
         sig=self.cache/'signature.json'
         if sig.exists() and json.loads(sig.read_text())!=signature:raise ValueError('Terrain cache source or encoder changed; choose new cache directory')
@@ -118,12 +124,13 @@ class TileCache:
         if z>MAXZOOM:raise ValueError('Unsupported LOD')
         r=coverage_ranges(MAXZOOM)[z]
         if not(r['startX']<=x<=r['endX'] and r['startY']<=y<=r['endY']):raise ValueError('Outside availability')
-        if z<=4:return (self.base/'data/terrain'/str(z)/str(x)/f'{y}.terrain').read_bytes()
+        w,s,e,t=REGION;overlaps=b[0]<e and b[2]>w and b[1]<t and b[3]>s
+        if z<=4 and not overlaps:return (self.base/'data/terrain'/str(z)/str(x)/f'{y}.terrain').read_bytes()
         p=self.cache/str(z)/str(x)/f'{y}.terrain'
         with self.locks[hash((z,x,y))%len(self.locks)]:
             if p.exists():return p.read_bytes()
             with self.semaphore:
-                h=self.hybrid.grid(b);raw=encode_grid(b,h);m=decode_mesh(raw);assert m['vertices']==4225
+                h=self.hybrid.coarse(z,x,y,self.lattice) if z<=4 else self.hybrid.grid(b);raw=encode_grid(b,h);m=decode_mesh(raw);assert m['vertices']==4225
                 encoded=gzip.compress(raw,compresslevel=4,mtime=0)
             with self.write_lock:
                 if self.bytes+len(encoded)<=self.limit:

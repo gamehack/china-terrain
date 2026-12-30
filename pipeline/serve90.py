@@ -55,9 +55,9 @@ class Provider:
     def query(self,lon,lat):return self.cache.hybrid.query(lon,lat)
 def prewarm(cache,maxzoom=7):
     from pipeline.terrain import coverage_ranges
-    rr=coverage_ranges(maxzoom);count=0;total=sum((r['endX']-r['startX']+1)*(r['endY']-r['startY']+1) for r in rr[5:]);start=__import__('time').monotonic()
+    rr=coverage_ranges(maxzoom);count=0;total=sum((r['endX']-r['startX']+1)*(r['endY']-r['startY']+1) for r in rr);start=__import__('time').monotonic()
     from pipeline.copernicus import atomic_json
-    for z in range(5,maxzoom+1):
+    for z in range(maxzoom+1):
         r=rr[z]
         for y in range(r['startY'],r['endY']+1):
             for x in range(r['startX'],r['endX']+1):
