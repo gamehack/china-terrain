@@ -1,7 +1,45 @@
 {
-  "project": {"name":"china-terrain","version":"0.1.0"},
-  "source":{"provider":"NOAA NCEI","dataset":"ETOPO 2022","version":"v1","type":"surface","resolution_arc_seconds":30,"url":"https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/30s/30s_surface_elev_gtif/ETOPO_2022_v1_30s_N90W180_surface.tif","expected_bytes":1585813987,"horizontal_crs":"EPSG:4326","vertical_crs":"EPSG:3855"},
-  "region":{"west":70,"south":5,"east":140,"north":55},
-  "terrain":{"format":"quantized-mesh","crs":"EPSG:4326","max_zoom":9,"vertex_normals":true},
-  "render":{"vertical_exaggeration":1.0,"satellite_imagery":false,"lighting":true}
+  "project": {
+    "name": "china-terrain",
+    "version": "0.1.0"
+  },
+  "source": {
+    "provider": "NOAA NCEI",
+    "dataset": "ETOPO 2022",
+    "version": "v1",
+    "type": "surface",
+    "resolution_arc_seconds": 30,
+    "url": "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/30s/30s_surface_elev_gtif/ETOPO_2022_v1_30s_N90W180_surface.tif",
+    "expected_bytes": 1585813987,
+    "horizontal_crs": "EPSG:4326",
+    "vertical_crs": "EPSG:3855"
+  },
+  "region": {
+    "west": 70,
+    "south": 5,
+    "east": 140,
+    "north": 55
+  },
+  "terrain": {
+    "format": "quantized-mesh",
+    "crs": "EPSG:4326",
+    "max_zoom": 9,
+    "vertex_normals": true
+  },
+  "render": {
+    "vertical_exaggeration": 1.0,
+    "satellite_imagery": false,
+    "lighting": true
+  },
+  "geoid": {
+    "provider": "NOAA NCEI",
+    "dataset": "ETOPO 2022",
+    "version": "v1",
+    "type": "geoid",
+    "resolution_arc_seconds": 30,
+    "url": "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/30s/30s_geoid_gtif/ETOPO_2022_v1_30s_N90W180_geoid.tif",
+    "expected_bytes": 1446300529,
+    "horizontal_crs": "EPSG:4326",
+    "conversion": "WGS84 ellipsoidal height = EGM2008 elevation + geoid height"
+  }
 }
