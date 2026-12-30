@@ -1,6 +1,6 @@
 import type * as CesiumTypes from "cesium";
 import "./style.css";
-import {queryElevation} from "./elevation.ts";
+import {queryElevation} from "./elevation90.ts";
 import {TileSettle} from "./tile-settle.ts";
 import {ELEVATION_STOPS,RAMP_WIDTH,rampCSS} from "./elevation-ramp.ts";
 import {safeHeightForExaggeration,rampBoundsForExaggeration} from "./exaggeration.ts";
@@ -9,13 +9,13 @@ const C=window.Cesium;
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const presets=[
  {id:"china",label:"全国总览",code:"70–140°E",lon:105,lat:34,height:7800000,pitch:-90},
- {id:"everest",label:"珠峰区域",code:"86.93°E",lon:86.925,lat:27.988,height:85000,pitch:-48},
+ {id:"everest",label:"珠峰区域",code:"86.93°E",lon:86.925,lat:27.988,height:24000,pitch:-55},
  {id:"tibet",label:"青藏高原",code:"90°E",lon:90,lat:32,height:1150000,pitch:-72},
  {id:"sichuan",label:"四川盆地",code:"104°E",lon:104,lat:30.7,height:520000,pitch:-70},
- {id:"qinling",label:"秦岭",code:"108.50°E",lon:108.5,lat:34,height:200000,pitch:-64},
+ {id:"qinling",label:"秦岭",code:"108.50°E",lon:108.5,lat:34,height:24000,pitch:-62},
  {id:"plain",label:"华北平原",code:"116°E",lon:116,lat:38,height:420000,pitch:-72},
  {id:"tarim",label:"塔里木盆地",code:"83.50°E",lon:83.5,lat:39.5,height:720000,pitch:-70},
- {id:"turpan",label:"吐鲁番盆地",code:"89.20°E",lon:89.2,lat:42.8,height:155000,pitch:-65},
+ {id:"turpan",label:"吐鲁番盆地",code:"89.20°E",lon:89.2,lat:42.8,height:35000,pitch:-65},
  {id:"yangtze",label:"长江口",code:"122°E",lon:122,lat:31.3,height:220000,pitch:-75}
 ];
 function ramp(){const canvas=document.createElement("canvas");canvas.width=RAMP_WIDTH;canvas.height=1;const ctx=canvas.getContext("2d")!;const grad=ctx.createLinearGradient(0,0,RAMP_WIDTH,0);for(const [height,color] of ELEVATION_STOPS)grad.addColorStop((height+11000)/20000,color);ctx.fillStyle=grad;ctx.fillRect(0,0,RAMP_WIDTH,1);return canvas;}
@@ -30,13 +30,13 @@ async function init(){
  viewer.scene.globe.baseColor=C.Color.fromCssColorString("#7c9690");
  const elevationMaterial=C.Material.fromType("ElevationRamp",{minimumHeight:-11000,maximumHeight:9000,image:ramp()});
  viewer.scene.globe.material=elevationMaterial;
- viewer.scene.globe.enableLighting=true;viewer.scene.globe.showGroundAtmosphere=false;viewer.scene.globe.maximumScreenSpaceError=1.8;
+ viewer.scene.globe.enableLighting=true;viewer.scene.globe.showGroundAtmosphere=false;viewer.scene.globe.maximumScreenSpaceError=1.5;
  viewer.scene.verticalExaggeration=1;viewer.scene.verticalExaggerationRelativeHeight=0;
  viewer.clock.currentTime=C.JulianDate.fromIso8601("2026-06-21T04:00:00Z");viewer.clock.shouldAnimate=false;
  viewer.scene.backgroundColor=C.Color.fromCssColorString("#0d1d26");
  viewer.scene.fog.enabled=false;
  if(viewer.scene.skyBox)viewer.scene.skyBox.show=false;
- viewer.scene.screenSpaceCameraController.minimumZoomDistance=1500;
+ viewer.scene.screenSpaceCameraController.minimumZoomDistance=300;
  viewer.scene.screenSpaceCameraController.maximumZoomDistance=18000000;
  const list=el("presets");
  const settle=new TileSettle(1000);
@@ -51,7 +51,7 @@ async function init(){
   ++sequence;
   el("coordinates").textContent="点击地图查看原始样本";
   for(const k of ["height","ellipsoid","geoid"])el(k).textContent="—";
-  el("sample-detail").textContent="最近源像元 · 30角秒";
+  el("sample-detail").textContent="陆地原始 DSM 样点 · 3角秒级；海域单独标注";
  }
  function goTo(id:string){
   const p=presets.find(p=>p.id===id);if(!p)return;
@@ -91,7 +91,7 @@ async function init(){
    const v=await queryElevation(lon,lat);if(n!==sequence)return;
    if(!v){el("height").textContent="—";el("ellipsoid").textContent="—";el("geoid").textContent="—";el("sample-detail").textContent="超出全国精细取样范围";return;}
    el("height").textContent=fmt(v.orthometric);el("ellipsoid").textContent=fmt(v.ellipsoidal);el("geoid").textContent=fmt(v.geoid);
-   el("sample-detail").textContent=`格心 ${v.centerLon.toFixed(5)}°E，${v.centerLat.toFixed(5)}°N；原始样点，不是峰顶实测。`;
+   el("sample-detail").textContent=`${v.source} · ${v.spacing_lat_arcsec}″ × ${v.spacing_lon_arcsec}″ · ${v.centerLon.toFixed(6)}°E，${v.centerLat.toFixed(6)}°N；原始样点，地球椭球高由插值大地水准面计算。`;
   }catch(err){if(n===sequence)el("sample-detail").textContent=String(err);}
  },C.ScreenSpaceEventType.LEFT_CLICK);
  function updateCamera(){const c=viewer.camera.positionCartographic;el("camera").textContent=`视点 ${C.Math.toDegrees(c.longitude).toFixed(2)}°E / ${C.Math.toDegrees(c.latitude).toFixed(2)}°N · ${Math.round(c.height/1000)} km`;}

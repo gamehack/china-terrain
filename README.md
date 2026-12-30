@@ -1,3 +1,7 @@
+# V0.2 native 90m-class upgrade
+
+**This branch adds Copernicus GLO-90 native geographic terrain. See [V0.2 implementation and offline instructions](docs/v0.2-90m.md).** The original V0.1 documentation is retained below for data dependencies and the old viewer.
+
 # China Terrain · 中国地理地形沙盘（V0.1.0）
 
 A reproducible, offline CesiumJS terrain pipeline for the modern regional rectangle 70°–140°E / 5°–55°N. This is a terrain study, not an administrative-boundary, historic, navigation or imagery product. Elevation colors are not land cover or a precise shoreline.
